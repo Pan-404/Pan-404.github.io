@@ -622,6 +622,8 @@
     let uploadedLogo = "";
     let hasRealData = false;
     let previewRevision = 0;
+    let qrReadyTimer = 0;
+    let lastTrackedPayload = "";
 
     // This encoder emits an ECI UTF-8 segment, so phone scanners keep Romanian diacritics.
     const eciQrReady = import("https://cdn.jsdelivr.net/npm/@nuintun/qrcode@5.0.3/+esm");
@@ -630,6 +632,41 @@
     const githubPagesHost = /(^|\.)github\.io$/i.test(window.location.hostname);
     const defaultOwnShortenerApi = localPreviewHost || githubPagesHost ? "" : "/api/shorten.php";
     const ownShortenerApi = window.PAN_SHORTENER_API || defaultOwnShortenerApi;
+    const analyticsEndpoint = githubPagesHost ? "https://panvisuals.ro/api/qr-event" : "";
+    const analyticsSessionId = (() => {
+      if (!analyticsEndpoint) return "";
+      try {
+        const existing = sessionStorage.getItem("panQrAnalyticsSession");
+        if (existing) return existing;
+        const id = crypto.randomUUID().replace(/-/g, "");
+        sessionStorage.setItem("panQrAnalyticsSession", id);
+        return id;
+      } catch (error) {
+        return crypto.randomUUID().replace(/-/g, "");
+      }
+    })();
+
+    function trackQrEvent(event, mode = currentMode) {
+      if (!analyticsEndpoint || !analyticsSessionId) return;
+      fetch(analyticsEndpoint, {
+        method: "POST",
+        mode: "cors",
+        credentials: "omit",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event, mode, sessionId: analyticsSessionId })
+      }).catch(() => {});
+    }
+
+    function queueQrReadyEvent(data) {
+      clearTimeout(qrReadyTimer);
+      if (!data || data === lastTrackedPayload) return;
+      qrReadyTimer = setTimeout(() => {
+        if (data !== getPayload() || data === lastTrackedPayload) return;
+        lastTrackedPayload = data;
+        trackQrEvent("qr_ready");
+      }, 1800);
+    }
 
     const qrCode = new QRCodeStyling({
       width: 720,
@@ -1351,6 +1388,7 @@
       const revision = ++previewRevision;
 
       updateStatus(data);
+      queueQrReadyEvent(data);
 
       if (data && /[^\x00-\x7F]/.test(data)) {
         try {
@@ -1409,6 +1447,7 @@
         const payload = await decodeQrImage(file);
         const message = await applyImportedPayload(payload);
         els.statusText.textContent = message;
+        trackQrEvent("import_qr");
       } catch (error) {
         console.error(error);
         els.statusText.textContent = "Nu am putut citi codul QR. Incearca o imagine mai clara, completa si fara reflexii.";
@@ -1437,6 +1476,7 @@
       const compacted = compactUrl(before);
       els.linkInput.value = compacted.value;
       applyQrUpdate();
+      trackQrEvent("compact_link", "link");
 
       if (compacted.saved > 0) {
         els.statusText.textContent = `Link compactat: ${compacted.saved} caractere mai putin.`;
@@ -1463,6 +1503,7 @@
         const compressed = await compressLink(before);
         els.linkInput.value = compressed.output;
         await applyQrUpdate();
+        trackQrEvent("short_link", "link");
 
         if (compressed.method === "server" && compressed.saved > 0) {
           els.statusText.textContent = `Short link pe server facut: ${compressed.saved} caractere mai putin.`;
@@ -1519,6 +1560,7 @@
       try {
         const png = await buildCompressedPng(getPayload());
         downloadBlob(`${currentFilename()}.png`, png);
+        trackQrEvent("download_png");
       } catch (error) {
         console.error(error);
         els.statusText.textContent = "Nu am putut face PNG-ul comprimat. Incearca SVG sau reincarca pagina.";
@@ -1531,6 +1573,7 @@
       try {
         const svg = await buildCorelSvg(getPayload());
         downloadTextFile(`${currentFilename()}.svg`, svg, "image/svg+xml;charset=utf-8");
+        trackQrEvent("download_svg");
       } catch (error) {
         console.error(error);
         els.statusText.textContent = "Nu am putut face SVG-ul curat. Incearca PNG sau reincarca pagina.";
@@ -1541,6 +1584,7 @@
     els.resetBtn.addEventListener("click", resetStyle);
 
     applyQrUpdate();
+    trackQrEvent("page_view", "unknown");
   </script>
 </body>
 </html>
