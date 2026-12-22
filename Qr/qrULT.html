@@ -215,6 +215,74 @@
       grid-column: 1 / -1;
     }
 
+    .repeat-field {
+      min-width: 0;
+    }
+
+    .repeat-field > label {
+      margin-bottom: 7px;
+    }
+
+    .input-with-action,
+    .repeat-row {
+      position: relative;
+      min-width: 0;
+    }
+
+    .input-with-action input,
+    .repeat-row input {
+      padding-right: 66px;
+    }
+
+    .repeat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .repeat-row {
+      animation: reveal-field 160ms ease-out;
+    }
+
+    .field-action {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      bottom: 2px;
+      width: 62px;
+      min-width: 62px;
+      min-height: 0;
+      height: auto;
+      padding: 0 14px 0 20px;
+      border: 0;
+      border-radius: 0 10px 10px 0;
+      background: linear-gradient(90deg, rgba(109, 76, 65, 0), rgba(109, 76, 65, 0.82) 52%, var(--brown) 100%);
+      box-shadow: none;
+      color: var(--accent-strong);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      font-size: 1.18rem;
+      line-height: 1;
+    }
+
+    .field-action:hover {
+      transform: none;
+      box-shadow: none;
+      background: linear-gradient(90deg, rgba(109, 76, 65, 0), rgba(109, 76, 65, 0.82) 52%, var(--brown) 100%);
+    }
+
+    .field-action.remove {
+      color: var(--danger);
+      background: linear-gradient(90deg, rgba(109, 76, 65, 0), rgba(109, 76, 65, 0.82) 52%, var(--brown) 100%);
+    }
+
+    @keyframes reveal-field {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
     label {
       display: flex;
       flex-direction: column;
@@ -471,26 +539,42 @@
               Functie
               <input id="titleInput" data-vcard type="text" placeholder="Designer, developer...">
             </label>
-            <label>
-              Telefon
-              <input id="phoneInput" data-vcard type="tel" autocomplete="tel" placeholder="+40...">
-            </label>
-            <label>
-              Mobil
-              <input id="mobileInput" data-vcard type="tel" autocomplete="tel" placeholder="+40...">
-            </label>
-            <label>
-              Email
-              <input id="emailInput" data-vcard type="email" autocomplete="email" placeholder="mail@example.com">
-            </label>
+            <div class="repeat-field">
+              <label for="phoneInput">Telefon</label>
+              <div class="input-with-action">
+                <input id="phoneInput" data-vcard data-repeat-value="phone" type="tel" autocomplete="tel" placeholder="+40...">
+                <button class="field-action" type="button" data-add-field="phone" aria-label="Adauga alt telefon" title="Adauga alt telefon">+</button>
+              </div>
+              <div class="repeat-list" id="phoneList"></div>
+            </div>
+            <div class="repeat-field">
+              <label for="mobileInput">Mobil</label>
+              <div class="input-with-action">
+                <input id="mobileInput" data-vcard data-repeat-value="mobile" type="tel" autocomplete="tel" placeholder="+40...">
+                <button class="field-action" type="button" data-add-field="mobile" aria-label="Adauga alt numar mobil" title="Adauga alt numar mobil">+</button>
+              </div>
+              <div class="repeat-list" id="mobileList"></div>
+            </div>
+            <div class="repeat-field">
+              <label for="emailInput">Email</label>
+              <div class="input-with-action">
+                <input id="emailInput" data-vcard data-repeat-value="email" type="email" autocomplete="email" placeholder="mail@example.com">
+                <button class="field-action" type="button" data-add-field="email" aria-label="Adauga alt email" title="Adauga alt email">+</button>
+              </div>
+              <div class="repeat-list" id="emailList"></div>
+            </div>
             <label>
               Companie
               <input id="orgInput" data-vcard type="text" autocomplete="organization" placeholder="Companie">
             </label>
-            <label>
-              Site
-              <input id="siteInput" data-vcard type="url" autocomplete="url" placeholder="https://...">
-            </label>
+            <div class="repeat-field">
+              <label for="siteInput">Site</label>
+              <div class="input-with-action">
+                <input id="siteInput" data-vcard data-repeat-value="site" type="url" autocomplete="url" placeholder="https://...">
+                <button class="field-action" type="button" data-add-field="site" aria-label="Adauga alt site" title="Adauga alt site">+</button>
+              </div>
+              <div class="repeat-list" id="siteList"></div>
+            </div>
             <label>
               Fax
               <input id="faxInput" data-vcard type="tel" placeholder="Optional">
@@ -590,7 +674,6 @@
       shortLinkBtn: document.getElementById("shortLinkBtn"),
       importQrBtn: document.getElementById("importQrBtn"),
       importQrInput: document.getElementById("importQrInput"),
-      vcardInputs: document.querySelectorAll("[data-vcard]"),
       dotStyle: document.getElementById("dotStyle"),
       cornerStyle: document.getElementById("cornerStyle"),
       errorCorrection: document.getElementById("errorCorrection"),
@@ -862,16 +945,73 @@
       return value ? `${name}:${escapeVCard(value)}` : "";
     }
 
+    const repeatedFields = {
+      phone: { listId: "phoneList", type: "tel", placeholder: "+40...", label: "telefon" },
+      mobile: { listId: "mobileList", type: "tel", placeholder: "+40...", label: "numar mobil" },
+      email: { listId: "emailList", type: "email", placeholder: "mail@example.com", label: "email" },
+      site: { listId: "siteList", type: "url", placeholder: "https://...", label: "site" }
+    };
+
+    function repeatedInputs(key) {
+      return Array.from(document.querySelectorAll(`[data-repeat-value="${key}"]`));
+    }
+
+    function repeatedValues(key) {
+      return repeatedInputs(key).map((input) => clean(input.value)).filter(Boolean);
+    }
+
+    function updateRepeatButton(key) {
+      const button = document.querySelector(`[data-add-field="${key}"]`);
+      if (button) button.disabled = repeatedInputs(key).length >= 5;
+    }
+
+    function addRepeatedField(key, value = "", focus = true) {
+      const config = repeatedFields[key];
+      if (!config || repeatedInputs(key).length >= 5) return;
+
+      const row = document.createElement("div");
+      row.className = "repeat-row";
+      const input = document.createElement("input");
+      input.type = config.type;
+      input.placeholder = config.placeholder;
+      input.value = value;
+      input.dataset.vcard = "";
+      input.dataset.repeatValue = key;
+      input.setAttribute("aria-label", `Alt ${config.label}`);
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "field-action remove";
+      remove.dataset.removeField = key;
+      remove.setAttribute("aria-label", `Sterge ${config.label}`);
+      remove.title = `Sterge ${config.label}`;
+      remove.textContent = "−";
+
+      row.append(input, remove);
+      document.getElementById(config.listId).append(row);
+      updateRepeatButton(key);
+      if (focus) input.focus();
+    }
+
+    function fillRepeatedField(key, values) {
+      const items = (Array.isArray(values) ? values : [values]).map(clean).filter(Boolean).slice(0, 5);
+      const primary = repeatedInputs(key)[0];
+      document.getElementById(repeatedFields[key].listId).replaceChildren();
+      primary.value = items.shift() || "";
+      items.forEach((value) => addRepeatedField(key, value, false));
+      updateRepeatButton(key);
+    }
+
     function buildVCard() {
       const data = {
         name: clean(document.getElementById("nameInput").value),
         title: clean(document.getElementById("titleInput").value),
-        phone: clean(document.getElementById("phoneInput").value),
-        mobile: clean(document.getElementById("mobileInput").value),
+        phones: repeatedValues("phone"),
+        mobiles: repeatedValues("mobile"),
         fax: clean(document.getElementById("faxInput").value),
-        email: clean(document.getElementById("emailInput").value),
+        emails: repeatedValues("email"),
         org: clean(document.getElementById("orgInput").value),
-        site: normalizeUrl(document.getElementById("siteInput").value),
+        sites: repeatedValues("site").map(normalizeUrl),
         address: clean(document.getElementById("addressInput").value)
       };
 
@@ -882,16 +1022,16 @@
         line("N", data.name),
         line("ORG", data.org),
         line("TITLE", data.title),
-        data.phone ? `TEL;TYPE=WORK,VOICE:${escapeVCard(data.phone)}` : "",
-        data.mobile ? `TEL;TYPE=CELL:${escapeVCard(data.mobile)}` : "",
+        ...data.phones.map((phone) => `TEL;TYPE=WORK,VOICE:${escapeVCard(phone)}`),
+        ...data.mobiles.map((mobile) => `TEL;TYPE=CELL:${escapeVCard(mobile)}`),
         data.fax ? `TEL;TYPE=FAX:${escapeVCard(data.fax)}` : "",
-        line("EMAIL", data.email),
+        ...data.emails.map((email) => line("EMAIL", email)),
         data.address ? `ADR;TYPE=WORK:;;${escapeVCard(data.address)}` : "",
-        line("URL", data.site),
+        ...data.sites.map((site) => line("URL", site)),
         "END:VCARD"
       ].filter(Boolean);
 
-      const hasContactData = Object.values(data).some(Boolean);
+      const hasContactData = [data.name, data.title, data.fax, data.org, data.address, ...data.phones, ...data.mobiles, ...data.emails, ...data.sites].some(Boolean);
       return hasContactData ? rows.join("\r\n") : "";
     }
 
@@ -945,12 +1085,19 @@
         const entry = entries.find((item) => item.name === name);
         return entry ? unescapeVCard(entry.rawValue) : "";
       };
+      const allValues = (name) => entries
+        .filter((item) => item.name === name)
+        .map((item) => unescapeVCard(item.rawValue))
+        .filter(Boolean);
       const phones = entries.filter((item) => item.name === "TEL");
-      const phoneValue = (pattern) => {
-        const entry = phones.find((item) => pattern.test(item.parameters));
-        return entry ? unescapeVCard(entry.rawValue) : "";
-      };
-      const untypedPhone = phones.find((item) => !/(?:CELL|FAX)/i.test(item.parameters));
+      const phoneValues = (pattern) => phones
+        .filter((item) => pattern.test(item.parameters))
+        .map((item) => unescapeVCard(item.rawValue))
+        .filter(Boolean);
+      const workPhones = phones
+        .filter((item) => !/(?:CELL|FAX)/i.test(item.parameters))
+        .map((item) => unescapeVCard(item.rawValue))
+        .filter(Boolean);
       const nameParts = splitVCardValue((entries.find((item) => item.name === "N") || {}).rawValue);
       const addressEntry = entries.find((item) => item.name === "ADR");
       const address = addressEntry
@@ -960,12 +1107,12 @@
       return {
         name: firstValue("FN") || [nameParts[1], nameParts[0]].filter(Boolean).join(" "),
         title: firstValue("TITLE"),
-        phone: phoneValue(/(?:^|[,;=])(?:WORK|VOICE)(?:$|[,;])/i) || unescapeVCard((untypedPhone || {}).rawValue),
-        mobile: phoneValue(/(?:^|[,;=])CELL(?:$|[,;])/i),
-        fax: phoneValue(/(?:^|[,;=])FAX(?:$|[,;])/i),
-        email: firstValue("EMAIL"),
+        phones: workPhones,
+        mobiles: phoneValues(/(?:^|[,;=])CELL(?:$|[,;])/i),
+        fax: phoneValues(/(?:^|[,;=])FAX(?:$|[,;])/i)[0] || "",
+        emails: allValues("EMAIL"),
         org: firstValue("ORG"),
-        site: firstValue("URL"),
+        sites: allValues("URL"),
         address
       };
     }
@@ -992,12 +1139,12 @@
         const contact = parseVCard(value);
         document.getElementById("nameInput").value = contact.name;
         document.getElementById("titleInput").value = contact.title;
-        document.getElementById("phoneInput").value = contact.phone;
-        document.getElementById("mobileInput").value = contact.mobile;
+        fillRepeatedField("phone", contact.phones);
+        fillRepeatedField("mobile", contact.mobiles);
         document.getElementById("faxInput").value = contact.fax;
-        document.getElementById("emailInput").value = contact.email;
+        fillRepeatedField("email", contact.emails);
         document.getElementById("orgInput").value = contact.org;
-        document.getElementById("siteInput").value = contact.site;
+        fillRepeatedField("site", contact.sites);
         document.getElementById("addressInput").value = contact.address;
         setMode("vcard");
         await applyQrUpdate();
@@ -1433,6 +1580,25 @@
       button.addEventListener("click", () => setMode(button.dataset.mode));
     });
 
+    els.vcardPanel.addEventListener("input", (event) => {
+      if (event.target.matches("[data-vcard]")) applyQrUpdate();
+    });
+
+    els.vcardPanel.addEventListener("click", (event) => {
+      const addButton = event.target.closest("[data-add-field]");
+      if (addButton) {
+        addRepeatedField(addButton.dataset.addField);
+        return;
+      }
+
+      const removeButton = event.target.closest("[data-remove-field]");
+      if (!removeButton) return;
+      const key = removeButton.dataset.removeField;
+      removeButton.closest(".repeat-row").remove();
+      updateRepeatButton(key);
+      applyQrUpdate();
+    });
+
     els.importQrBtn.addEventListener("click", () => els.importQrInput.click());
 
     els.importQrInput.addEventListener("change", async (event) => {
@@ -1525,8 +1691,6 @@
         els.compactLinkBtn.disabled = false;
       }
     });
-
-    els.vcardInputs.forEach((input) => input.addEventListener("input", applyQrUpdate));
 
     [els.dotStyle, els.cornerStyle, els.errorCorrection, els.fgColor, els.bgColor, els.marginInput, els.logoSizeInput]
       .forEach((input) => input.addEventListener("input", applyQrUpdate));
