@@ -222,10 +222,13 @@
 
     .input-with-action,
     .repeat-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 44px;
-      gap: 8px;
-      align-items: center;
+      position: relative;
+      min-width: 0;
+    }
+
+    .input-with-action input,
+    .repeat-row input {
+      padding-right: 54px;
     }
 
     .repeat-list {
@@ -240,15 +243,24 @@
     }
 
     .field-action {
-      width: 44px;
-      min-width: 44px;
-      min-height: 44px;
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 34px;
+      min-width: 34px;
+      min-height: 34px;
+      height: 34px;
       padding: 0;
       border: 1px solid var(--line);
-      background: rgba(215, 184, 153, 0.1);
+      border-radius: 8px;
+      background: rgba(17, 17, 17, 0.42);
       color: var(--accent-strong);
-      font-size: 1.35rem;
+      font-size: 1.18rem;
       line-height: 1;
+    }
+
+    .field-action:hover {
+      transform: none;
     }
 
     .field-action.remove {
